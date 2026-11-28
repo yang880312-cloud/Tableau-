@@ -73,6 +73,10 @@ def align_and_build_dataset(us_df: pd.DataFrame, tw_df: pd.DataFrame) -> pd.Data
 
     # Derived ADR & TW market metrics
     aligned["adr_twd_price"] = (aligned["TSM_Close"] * aligned["USD_TWD"]) / 5.0
+    prev_tw2330_close = aligned["TW2330_Close"].shift(1)
+    aligned["premarket_adr_premium_pct"] = (
+        aligned["adr_twd_price"] - prev_tw2330_close
+    ) / prev_tw2330_close
     aligned["adr_premium_pct"] = (
         aligned["adr_twd_price"] - aligned["TW2330_Close"]
     ) / aligned["TW2330_Close"]
@@ -85,6 +89,26 @@ def align_and_build_dataset(us_df: pd.DataFrame, tw_df: pd.DataFrame) -> pd.Data
     aligned["tw_intraday_range_pct"] = (
         aligned["TWII_High"] - aligned["TWII_Low"]
     ) / aligned["TWII_Open"]
+
+    # TAIFEX TX front-month day-session return metrics
+    if {"tx_open", "tx_high", "tx_low", "tx_close"}.issubset(aligned.columns):
+        prev_tx_close = aligned["tx_close"].shift(1)
+        aligned["tx_overnight_gap_pct"] = (aligned["tx_open"] - prev_tx_close) / prev_tx_close
+        aligned["tx_intraday_return_pct"] = (
+            aligned["tx_close"] - aligned["tx_open"]
+        ) / aligned["tx_open"]
+        aligned["tx_intraday_range_pct"] = (
+            aligned["tx_high"] - aligned["tx_low"]
+        ) / aligned["tx_open"]
+
+    # Pre-market known TAIFEX positioning (published after market close -> shift 1 TW day)
+    for col, prev_col in [
+        ("tx_foreign_net_oi", "prev_tx_foreign_net_oi"),
+        ("txo_pc_volume_ratio", "prev_txo_pc_volume_ratio"),
+        ("txo_pc_oi_ratio", "prev_txo_pc_oi_ratio"),
+    ]:
+        if col in aligned.columns:
+            aligned[prev_col] = aligned[col].shift(1)
 
     # Target Labels ONLY (forward-looking returns — DO NOT use as features)
     aligned["tw_next_1d_return"] = (
@@ -121,6 +145,7 @@ def align_and_build_dataset(us_df: pd.DataFrame, tw_df: pd.DataFrame) -> pd.Data
         "USD_TWD",
         # ADR & Valuation
         "adr_twd_price",
+        "premarket_adr_premium_pct",
         "adr_premium_pct",
         # Taiwan Spot Market
         "TW2330_Open",
@@ -136,13 +161,19 @@ def align_and_build_dataset(us_df: pd.DataFrame, tw_df: pd.DataFrame) -> pd.Data
         "tw_overnight_gap_pct",
         "tw_intraday_return_pct",
         "tw_intraday_range_pct",
-        # TAIFEX Futures & Options
+        # TAIFEX Futures & Options (Day-Session & Pre-market Shifted Positioning)
         "tx_open",
         "tx_high",
         "tx_low",
         "tx_close",
         "tx_volume",
         "tx_open_interest",
+        "tx_overnight_gap_pct",
+        "tx_intraday_return_pct",
+        "tx_intraday_range_pct",
+        "prev_tx_foreign_net_oi",
+        "prev_txo_pc_volume_ratio",
+        "prev_txo_pc_oi_ratio",
         "tx_foreign_net_oi",
         "txo_pc_volume_ratio",
         "txo_pc_oi_ratio",
