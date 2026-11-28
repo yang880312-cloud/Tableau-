@@ -1,0 +1,23 @@
+{
+  "updated_at_tw": "2026-11-28 16:33:39",
+  "us_date": "2026-11-27",
+  "tw_prev_date": "2026-11-27",
+  "sox_close": 9186.71,
+  "tsm_close": 353.34,
+  "sox_return": 0.046935,
+  "prev_tx_foreign_net_oi": -107503,
+  "prev_tx_close": 39363.0,
+  "premarket_alert": true,
+  "strategy_spec": {
+    "name": "Strategy_B_BuyPut_Fade",
+    "sox_threshold": 0.02,
+    "foreign_net_oi_threshold": -20000,
+    "gap_threshold": 0.003,
+    "stop_loss_pct": 0.004,
+    "tp_q50_pct": 0.0125,
+    "tp_q75_pct": 0.0186,
+    "oos_win_rate_pct": 32.14,
+    "oos_payoff_ratio": 2.38,
+    "oos_ev_pts": 6.17
+  }
+}

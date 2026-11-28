@@ -21,6 +21,10 @@
   - [src/backtest/optimize_strategy_b.py](src/backtest/optimize_strategy_b.py)：嚴格切分 IS（`2021-11-30 ~ 2024-12-31`）與 OOS（`2025-01-01 ~ 2026-11-27`），輸出 `data/strategy_b_optimization.json`。
   - **最佳穩健實戰組合**：`StopLoss = -0.4%`、`tx_overnight_gap_pct > +0.3%`（唯一同時通過 IS 與 OOS `盈虧比 > 1.5 且 EV > 0` 之組合：IS 盈虧比 `1.57` / EV `+3.86`；OOS 盈虧比 `2.38` / EV `+6.17` / 累積 `+518.47` 點）。
   - **建議停利區間（MFE Q50 / Q75）**：全樣本標的跌幅 `284.5 ～ 582.5` 點（`1.09% ～ 1.46%`），選擇權等價點數 `142.25 ～ 291.25` 點；OOS 期間為 `387.0 ～ 669.0` 點（`1.25% ～ 1.86%`）。
+- **Phase 3 每日自動化與 GAS 手機決策面板完成**：
+  - [src/automation/daily_signal.py](src/automation/daily_signal.py)：彙整最新美股費半收盤、台指期前日收盤與外資淨未平倉，輸出 `data/daily_signal.json`。
+  - [.github/workflows/daily_update.yml](.github/workflows/daily_update.yml)：每週一至五台灣時間 `08:15`（`cron: '15 0 * * 1-5'`）自動更新資料與訊號 JSON，並支援 `workflow_dispatch`。
+  - [gas/Code.gs](gas/Code.gs) 與 [gas/Index.html](gas/Index.html)：Mobile-First（`min-h-dvh`、`viewport-fit=cover`、`text-base` 防 iOS 放大、`min-h-[44px]`）GAS Web App，具備 Fail-Closed 過期/異常防呆（超過 4 天禁止進場）與 08:45 開盤即時跳空/停損/停利試算功能。
 
 ---
 

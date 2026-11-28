@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>台指期權盤前決策面板</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased">
+  <main class="min-h-dvh max-w-md mx-auto px-4 py-5 pb-10 flex flex-col gap-4">
+    <!-- Header -->
+    <header class="flex items-center justify-between">
+      <div>
+        <h1 class="text-lg font-bold tracking-tight text-white">Strategy B 盤前決策面板</h1>
+        <p class="text-xs text-slate-400">Buy Put 逢高逆勢空（09:00 進場）</p>
+      </div>
+      <button
+        id="refreshBtn"
+        type="button"
+        onclick="loadSignal()"
+        class="min-h-[44px] px-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-sm font-medium text-slate-200 border border-slate-700"
+      >
+        重新整理
+      </button>
+    </header>
+
+    <!-- Fail-Closed Error Banner -->
+    <section
+      id="errorBanner"
+      class="hidden rounded-2xl bg-red-950/90 border-2 border-red-500 p-4 text-red-100 shadow-lg"
+    >
+      <div class="flex items-start gap-3">
+        <span class="text-xl leading-none">⛔</span>
+        <div>
+          <h2 class="font-bold text-base text-red-200">資料過期或異常，禁止進場</h2>
+          <p id="errorDetail" class="text-sm text-red-300 mt-1"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Loading State -->
+    <section id="loadingCard" class="rounded-2xl bg-slate-900 border border-slate-800 p-5 text-center text-sm text-slate-400">
+      正在讀取最新盤前訊號...
+    </section>
+
+    <!-- Pre-Market Status Card -->
+    <section id="statusCard" class="hidden rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">盤前訊號狀態</span>
+        <span id="alertBadge" class="px-3 py-1 rounded-full text-xs font-bold"></span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 pt-1">
+        <div class="rounded-xl bg-slate-950/70 p-3 border border-slate-800/80">
+          <p class="text-xs text-slate-400">費半漲跌幅 (^SOX)</p>
+          <p id="soxReturnVal" class="text-lg font-bold mt-0.5">--</p>
+          <p id="usDateVal" class="text-[11px] text-slate-500 mt-0.5">美股: --</p>
+        </div>
+        <div class="rounded-xl bg-slate-950/70 p-3 border border-slate-800/80">
+          <p class="text-xs text-slate-400">外資台指淨未平倉</p>
+          <p id="foreignOiVal" class="text-lg font-bold mt-0.5">--</p>
+          <p id="twDateVal" class="text-[11px] text-slate-500 mt-0.5">台股: --</p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between text-xs text-slate-400 border-t border-slate-800 pt-2.5">
+        <span>前日台指收盤：<strong id="prevTxCloseVal" class="text-slate-200">--</strong></span>
+        <span id="updatedAtVal">更新: --</span>
+      </div>
+    </section>
+
+    <!-- 08:45 Open Price Calculator -->
+    <section id="calcCard" class="hidden rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col gap-3">
+      <h2 class="text-sm font-bold text-white">08:45 開盤即時試算</h2>
+
+      <div class="flex flex-col gap-2">
+        <label for="openInput" class="text-xs text-slate-300">輸入今日台指期開盤價（點）</label>
+        <div class="flex gap-2">
+          <input
+            id="openInput"
+            type="number"
+            inputmode="numeric"
+            step="1"
+            placeholder="例如：22850"
+            oninput="calculateLevels()"
+            class="flex-1 min-h-[44px] px-3.5 rounded-xl bg-slate-950 border border-slate-700 text-base text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+          />
+          <button
+            type="button"
+            onclick="calculateLevels()"
+            class="min-h-[44px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-bold text-sm"
+          >
+            試算
+          </button>
+        </div>
+      </div>
+
+      <!-- Calculation Output -->
+      <div id="calcResult" class="hidden flex flex-col gap-3 pt-2 border-t border-slate-800">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-400">開盤跳空幅度</span>
+          <span id="gapPctVal" class="text-base font-bold">--</span>
+        </div>
+
+        <div id="verdictBox" class="rounded-xl p-3.5 border text-center font-bold text-base"></div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-xl bg-red-950/40 border border-red-800/60 p-3">
+            <p class="text-[11px] text-red-300">硬停損點位 (+0.4%)</p>
+            <p id="stopLossPrice" class="text-lg font-bold text-red-400 mt-0.5">--</p>
+            <p class="text-[11px] text-red-300/80 mt-0.5">漲破立即砍單</p>
+          </div>
+          <div class="rounded-xl bg-emerald-950/40 border border-emerald-800/60 p-3">
+            <p class="text-[11px] text-emerald-300">建議停利區間 (MFE)</p>
+            <p id="tpRangeVal" class="text-base font-bold text-emerald-400 mt-0.5">--</p>
+            <p class="text-[11px] text-emerald-300/80 mt-0.5">Q50 保守 ~ Q75 積極</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Discipline Reminder Card -->
+    <section id="disciplineCard" class="hidden rounded-2xl bg-slate-900/80 border border-slate-800 p-4 text-xs text-slate-300 leading-relaxed">
+      <p class="font-bold text-amber-400 mb-1">紀律與期望值提醒（2025–2026 OOS 驗證）</p>
+      <p id="disciplineText"></p>
+    </section>
+  </main>
+
+  <script>
+    var signalData = null;
+
+    function showError(msg) {
+      document.getElementById('loadingCard').classList.add('hidden');
+      document.getElementById('statusCard').classList.add('hidden');
+      document.getElementById('calcCard').classList.add('hidden');
+      document.getElementById('disciplineCard').classList.add('hidden');
+      document.getElementById('errorDetail').textContent = msg;
+      document.getElementById('errorBanner').classList.remove('hidden');
+    }
+
+    function renderSignal(res) {
+      document.getElementById('loadingCard').classList.add('hidden');
+      if (!res || !res.ok || !res.data) {
+        showError((res && res.error) ? res.error : '無法取得有效資料');
+        return;
+      }
+
+      document.getElementById('errorBanner').classList.add('hidden');
+      signalData = res.data;
+      var spec = signalData.strategy_spec;
+
+      var alertBadge = document.getElementById('alertBadge');
+      if (signalData.premarket_alert) {
+        alertBadge.textContent = '⚠️ Buy Put 警戒日';
+        alertBadge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/50';
+      } else {
+        alertBadge.textContent = '今日非警戒日';
+        alertBadge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700';
+      }
+
+      var soxPct = (signalData.sox_return * 100).toFixed(2) + '%';
+      var soxEl = document.getElementById('soxReturnVal');
+      soxEl.textContent = (signalData.sox_return > 0 ? '+' : '') + soxPct;
+      soxEl.className = 'text-lg font-bold mt-0.5 ' + (signalData.sox_return > 0.02 ? 'text-amber-400' : 'text-slate-200');
+
+      var oiEl = document.getElementById('foreignOiVal');
+      oiEl.textContent = Number(signalData.prev_tx_foreign_net_oi).toLocaleString() + ' 口';
+      oiEl.className = 'text-lg font-bold mt-0.5 ' + (signalData.prev_tx_foreign_net_oi < -20000 ? 'text-rose-400' : 'text-slate-200');
+
+      document.getElementById('usDateVal').textContent = '美股: ' + signalData.us_date;
+      document.getElementById('twDateVal').textContent = '台股: ' + signalData.tw_prev_date;
+      document.getElementById('prevTxCloseVal').textContent = Number(signalData.prev_tx_close).toLocaleString();
+      document.getElementById('updatedAtVal').textContent = '更新: ' + signalData.updated_at_tw;
+
+      document.getElementById('disciplineText').textContent =
+        'OOS 單筆期望值 +' + spec.oos_ev_pts + ' 點｜勝率 ' + spec.oos_win_rate_pct + '% / 盈虧比 ' +
+        spec.oos_payoff_ratio + '，嚴守 -' + (spec.stop_loss_pct * 100).toFixed(1) + '% 停損，禁止凹單。';
+
+      document.getElementById('statusCard').classList.remove('hidden');
+      document.getElementById('calcCard').classList.remove('hidden');
+      document.getElementById('disciplineCard').classList.remove('hidden');
+      calculateLevels();
+    }
+
+    function calculateLevels() {
+      if (!signalData) return;
+      var rawVal = document.getElementById('openInput').value;
+      var openPrice = parseFloat(rawVal);
+      var resultBox = document.getElementById('calcResult');
+      if (isNaN(openPrice) || openPrice <= 0) {
+        resultBox.classList.add('hidden');
+        return;
+      }
+
+      var spec = signalData.strategy_spec;
+      var prevClose = Number(signalData.prev_tx_close);
+      var gap = (openPrice - prevClose) / prevClose;
+      var gapPts = openPrice - prevClose;
+
+      var gapEl = document.getElementById('gapPctVal');
+      gapEl.textContent = (gap >= 0 ? '+' : '') + (gap * 100).toFixed(2) + '% (' + (gapPts >= 0 ? '+' : '') + Math.round(gapPts) + ' 點)';
+      gapEl.className = 'text-base font-bold ' + (gap > spec.gap_threshold ? 'text-amber-400' : 'text-slate-300');
+
+      var verdictBox = document.getElementById('verdictBox');
+      if (!signalData.premarket_alert) {
+        verdictBox.textContent = '非警戒日，觀望不進場';
+        verdictBox.className = 'rounded-xl p-3.5 border text-center font-bold text-base bg-slate-800/70 border-slate-700 text-slate-300';
+      } else if (gap > spec.gap_threshold) {
+        verdictBox.textContent = 'GO 進場買 Put（符合跳空 > +0.3%）';
+        verdictBox.className = 'rounded-xl p-3.5 border text-center font-bold text-base bg-emerald-950/70 border-emerald-500 text-emerald-300';
+      } else {
+        verdictBox.textContent = '跳空不足（<= +0.3%），觀望';
+        verdictBox.className = 'rounded-xl p-3.5 border text-center font-bold text-base bg-amber-950/50 border-amber-600/60 text-amber-300';
+      }
+
+      var stopPrice = Math.round(openPrice * (1 + spec.stop_loss_pct));
+      var tpQ50 = Math.round(openPrice * (1 - spec.tp_q50_pct));
+      var tpQ75 = Math.round(openPrice * (1 - spec.tp_q75_pct));
+
+      document.getElementById('stopLossPrice').textContent = stopPrice.toLocaleString();
+      document.getElementById('tpRangeVal').textContent = tpQ50.toLocaleString() + ' ~ ' + tpQ75.toLocaleString();
+      resultBox.classList.remove('hidden');
+    }
+
+    function loadSignal() {
+      document.getElementById('loadingCard').classList.remove('hidden');
+      google.script.run
+        .withSuccessHandler(renderSignal)
+        .withFailureHandler(function(err) { showError(String(err)); })
+        .getDailySignal();
+    }
+
+    window.addEventListener('DOMContentLoaded', loadSignal);
+  </script>
+</body>
+</html>
