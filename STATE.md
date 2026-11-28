@@ -16,7 +16,11 @@
   - [src/backtest/strategies.py](src/backtest/strategies.py)：定義 4 組盤前因果訊號策略（`Strategy_A_BuyCall_Rebound`、`Strategy_B_BuyPut_Fade`、`Strategy_C_BuyCall_Trend`、`Strategy_D_Straddle_Vol`）。
   - [src/backtest/engine.py](src/backtest/engine.py)：區分「純指數點數回測」與「選擇權買方非對稱損益模擬」（`Delta=0.5`、盤中 `-0.8%` 硬停損截斷、來回成本 `12` 點、雙買成本門檻 `1.5%`）。
   - [run_backtest.py](run_backtest.py)：輸出 `data/backtest_trades.csv`（470 筆交易明細）與 `data/strategy_summary.json`。
-  - **驗收結論**：4 組初始策略皆未同時滿足「`盈虧比 > 1.5 且 期望值 > 0`」；其中僅 `Strategy_B_BuyPut_Fade` 具正期望值（選擇權買方模擬 `EV = +9.45` 點、`盈虧比 = 1.40`），其餘三組（A、C、D）呈現「小贏大輸」或負期望值。
+  - **Phase 2 初始驗收結論**：4 組初始策略皆未同時滿足「`盈虧比 > 1.5 且 期望值 > 0`」；其中僅 `Strategy_B_BuyPut_Fade` 具正期望值（選擇權買方模擬 `EV = +9.45` 點、`盈虧比 = 1.40`），其餘三組（A、C、D）呈現「小贏大輸」或負期望值。
+- **Phase 2.5 Strategy_B IS/OOS 網格優化與 MFE 停利分析**：
+  - [src/backtest/optimize_strategy_b.py](src/backtest/optimize_strategy_b.py)：嚴格切分 IS（`2021-11-30 ~ 2024-12-31`）與 OOS（`2025-01-01 ~ 2026-11-27`），輸出 `data/strategy_b_optimization.json`。
+  - **最佳穩健實戰組合**：`StopLoss = -0.4%`、`tx_overnight_gap_pct > +0.3%`（唯一同時通過 IS 與 OOS `盈虧比 > 1.5 且 EV > 0` 之組合：IS 盈虧比 `1.57` / EV `+3.86`；OOS 盈虧比 `2.38` / EV `+6.17` / 累積 `+518.47` 點）。
+  - **建議停利區間（MFE Q50 / Q75）**：全樣本標的跌幅 `284.5 ～ 582.5` 點（`1.09% ～ 1.46%`），選擇權等價點數 `142.25 ～ 291.25` 點；OOS 期間為 `387.0 ～ 669.0` 點（`1.25% ～ 1.86%`）。
 
 ---
 
