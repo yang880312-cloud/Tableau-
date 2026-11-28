@@ -1,0 +1,138 @@
+[
+  {
+    "strategy": "Strategy_A_BuyCall_Rebound",
+    "description": "外資護盤做多: SOX_Return < -2% 且 prev_tx_foreign_net_oi > 0",
+    "direction": "long",
+    "stop_triggered_count": 7,
+    "config": {
+      "round_trip_cost_pts": 12.0,
+      "option_delta": 0.5,
+      "stop_loss_pct": 0.008,
+      "straddle_breakeven_pct": 0.015
+    },
+    "option_buyer_sim": {
+      "total_trades": 39,
+      "win_rate_pct": 56.41,
+      "avg_win_pts": 29.3,
+      "avg_loss_pts": 35.65,
+      "payoff_ratio": 0.82,
+      "ev_pts": 0.98,
+      "total_pts": 38.41,
+      "mdd_pts": -243.59,
+      "meets_small_loss_big_win": false
+    },
+    "pure_index_sim": {
+      "total_trades": 39,
+      "win_rate_pct": 58.97,
+      "avg_win_pts": 56.26,
+      "avg_loss_pts": 85.88,
+      "payoff_ratio": 0.66,
+      "ev_pts": -2.05,
+      "total_pts": -80.0,
+      "mdd_pts": -644.0,
+      "meets_small_loss_big_win": false
+    }
+  },
+  {
+    "strategy": "Strategy_B_BuyPut_Fade",
+    "description": "外資倒貨做空: SOX_Return > +2% 且 prev_tx_foreign_net_oi < -20,000",
+    "direction": "short",
+    "stop_triggered_count": 38,
+    "config": {
+      "round_trip_cost_pts": 12.0,
+      "option_delta": 0.5,
+      "stop_loss_pct": 0.008,
+      "straddle_breakeven_pct": 0.015
+    },
+    "option_buyer_sim": {
+      "total_trades": 127,
+      "win_rate_pct": 45.67,
+      "avg_win_pts": 138.07,
+      "avg_loss_pts": 98.67,
+      "payoff_ratio": 1.4,
+      "ev_pts": 9.45,
+      "total_pts": 1199.53,
+      "mdd_pts": -1388.22,
+      "meets_small_loss_big_win": false
+    },
+    "pure_index_sim": {
+      "total_trades": 127,
+      "win_rate_pct": 54.33,
+      "avg_win_pts": 279.41,
+      "avg_loss_pts": 262.17,
+      "payoff_ratio": 1.07,
+      "ev_pts": 32.07,
+      "total_pts": 4073.0,
+      "mdd_pts": -3376.0,
+      "meets_small_loss_big_win": false
+    }
+  },
+  {
+    "strategy": "Strategy_C_BuyCall_Trend",
+    "description": "溫和順勢做多: 0.5% < SOX_Return <= 2%, 外資淨多且開盤跳空 < 1%",
+    "direction": "long",
+    "stop_triggered_count": 11,
+    "config": {
+      "round_trip_cost_pts": 12.0,
+      "option_delta": 0.5,
+      "stop_loss_pct": 0.008,
+      "straddle_breakeven_pct": 0.015
+    },
+    "option_buyer_sim": {
+      "total_trades": 57,
+      "win_rate_pct": 52.63,
+      "avg_win_pts": 31.48,
+      "avg_loss_pts": 40.52,
+      "payoff_ratio": 0.78,
+      "ev_pts": -2.62,
+      "total_pts": -149.56,
+      "mdd_pts": -420.04,
+      "meets_small_loss_big_win": false
+    },
+    "pure_index_sim": {
+      "total_trades": 57,
+      "win_rate_pct": 56.14,
+      "avg_win_pts": 65.69,
+      "avg_loss_pts": 86.6,
+      "payoff_ratio": 0.76,
+      "ev_pts": -1.11,
+      "total_pts": -63.0,
+      "mdd_pts": -625.0,
+      "meets_small_loss_big_win": false
+    }
+  },
+  {
+    "strategy": "Strategy_D_Straddle_Vol",
+    "description": "極端波動雙買對沖: |SOX_Return| > 3% (Buy Call + Buy Put)",
+    "direction": "straddle",
+    "stop_triggered_count": 0,
+    "config": {
+      "round_trip_cost_pts": 12.0,
+      "option_delta": 0.5,
+      "stop_loss_pct": 0.008,
+      "straddle_breakeven_pct": 0.015
+    },
+    "option_buyer_sim": {
+      "total_trades": 247,
+      "win_rate_pct": 10.53,
+      "avg_win_pts": 166.13,
+      "avg_loss_pts": 113.6,
+      "payoff_ratio": 1.46,
+      "ev_pts": -84.15,
+      "total_pts": -20785.66,
+      "mdd_pts": -22601.51,
+      "meets_small_loss_big_win": false
+    },
+    "pure_index_sim": {
+      "total_trades": 247,
+      "win_rate_pct": 10.53,
+      "avg_win_pts": 332.25,
+      "avg_loss_pts": 227.19,
+      "payoff_ratio": 1.46,
+      "ev_pts": -168.31,
+      "total_pts": -41571.43,
+      "mdd_pts": -45203.13,
+      "meets_small_loss_big_win": false
+    }
+  }
+]

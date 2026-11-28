@@ -2,16 +2,21 @@
 
 ## 1. 目前進度（2026-11-28）
 
-- **分支狀態**：已建立並切換至 `feat/data-pipeline`（未推送至 `main`）。
-- **管線實作完成**：
+- **分支狀態**：已從 `feat/data-pipeline` 切出並推進至 `feat/backtest-engine`（未推送至 `main`）。
+- **Phase 1 資料管線完成**：
   - [src/fetchers/us_market.py](src/fetchers/us_market.py)：以 `yfinance` 抓取 5 年日線（`^SOX`、`TSM`、`^VIX`、`TWD=X`），含重試與指數退避。
   - [src/fetchers/tw_market.py](src/fetchers/tw_market.py)：以 `yfinance` 抓取 `2330.TW`、`^TWII`，並串接 `FinMind` REST API 抓取「台指期近月日盤 OHLC」、「外資台指期淨未平倉」與「TXO Put/Call Ratio」。
   - [src/processors/aligner.py](src/processors/aligner.py)：實作嚴格因果時間對齊（`us_date < tw_date`）、台灣連假期間美股累積漲跌幅計算、衍生指標與目標變數計算。
   - [main.py](main.py)：串接全流程並輸出至 `data/tableau_ready_dataset.csv`。
-- **真實抓取驗證結果**：
+- **Phase 1 驗證結果**：
   - 總筆數：`1,210` 筆、`50` 欄位
   - `tw_date` 起訖：`2021-11-30` ～ `2026-11-27`
   - `us_date` 起訖：`2021-11-29` ～ `2026-11-25`
+- **Phase 2 回測引擎完成**：
+  - [src/backtest/strategies.py](src/backtest/strategies.py)：定義 4 組盤前因果訊號策略（`Strategy_A_BuyCall_Rebound`、`Strategy_B_BuyPut_Fade`、`Strategy_C_BuyCall_Trend`、`Strategy_D_Straddle_Vol`）。
+  - [src/backtest/engine.py](src/backtest/engine.py)：區分「純指數點數回測」與「選擇權買方非對稱損益模擬」（`Delta=0.5`、盤中 `-0.8%` 硬停損截斷、來回成本 `12` 點、雙買成本門檻 `1.5%`）。
+  - [run_backtest.py](run_backtest.py)：輸出 `data/backtest_trades.csv`（470 筆交易明細）與 `data/strategy_summary.json`。
+  - **驗收結論**：4 組初始策略皆未同時滿足「`盈虧比 > 1.5 且 期望值 > 0`」；其中僅 `Strategy_B_BuyPut_Fade` 具正期望值（選擇權買方模擬 `EV = +9.45` 點、`盈虧比 = 1.40`），其餘三組（A、C、D）呈現「小贏大輸」或負期望值。
 
 ---
 
