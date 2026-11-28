@@ -1,0 +1,81 @@
+# STATE.md — 專案進度與資料欄位定義
+
+## 1. 目前進度（2026-11-28）
+
+- **分支狀態**：已建立並切換至 `feat/data-pipeline`（未推送至 `main`）。
+- **管線實作完成**：
+  - [src/fetchers/us_market.py](src/fetchers/us_market.py)：以 `yfinance` 抓取 5 年日線（`^SOX`、`TSM`、`^VIX`、`TWD=X`），含重試與指數退避。
+  - [src/fetchers/tw_market.py](src/fetchers/tw_market.py)：以 `yfinance` 抓取 `2330.TW`、`^TWII`，並串接 `FinMind` REST API 抓取「台指期近月日盤 OHLC」、「外資台指期淨未平倉」與「TXO Put/Call Ratio」。
+  - [src/processors/aligner.py](src/processors/aligner.py)：實作嚴格因果時間對齊（`us_date < tw_date`）、台灣連假期間美股累積漲跌幅計算、衍生指標與目標變數計算。
+  - [main.py](main.py)：串接全流程並輸出至 `data/tableau_ready_dataset.csv`。
+- **真實抓取驗證結果**：
+  - 總筆數：`1,210` 筆、`43` 欄位
+  - `tw_date` 起訖：`2021-11-30` ～ `2026-11-27`
+  - `us_date` 起訖：`2021-11-29` ～ `2026-11-25`
+
+---
+
+## 2. 期交所籌碼欄位狀態與缺口說明
+
+### 已穩定抓取之欄位（來源：FinMind v4 REST API）
+1. **台指期近月日盤 OHLC**（`TaiwanFuturesDaily`, `data_id=TX`, `trading_session=position`）：
+   - `tx_open`, `tx_high`, `tx_low`, `tx_close`, `tx_volume`, `tx_open_interest`
+   - 過濾標準 6 碼月契約（`\d{6}`），排除價差單並依成交量與最近交割月篩選近月契約，5 年缺值率 **0.00%**。
+2. **外資台指期淨未平倉**（`TaiwanFuturesInstitutionalInvestors`, `data_id=TX`, `institutional_investors=外資`）：
+   - `tx_foreign_net_oi`（外資多單未平倉口數 − 外資空單未平倉口數），5 年缺值率 **0.00%**。
+3. **TXO Put/Call Ratio**（`TaiwanOptionDaily`, `data_id=TXO`）：
+   - `txo_pc_volume_ratio`（Put 成交量 / Call 成交量 × 100%，經與期交所 OpenAPI `/v1/PutCallRatio` 比對完全吻合）
+   - `txo_pc_oi_ratio`（Put 未平倉 / Call 未平倉 × 100%），5 年缺值率 **0.00%**。
+
+### 尚未抓取之欄位與替代方案
+- **`VIXTWN`（台指選擇權波動率指數）**：
+  - **原因**：台灣期交所官網（`www.taifex.com.tw`）於海外雲端環境連線超時（Read timed out）；期交所 `openapi.taifex.com.tw/v1` 目前未提供歷史 `VixData` 端點；`FinMind` 免費層亦無 `VIXTWN` 資料集。
+  - **替代方案**：
+    1. 本管線已納入美股 `^VIX`（`VIX_Close`）作為全球市場恐慌情緒代理變數。
+    2. 若需精確 `VIXTWN` 歷史數值，可於台灣本地 IP 環境自期交所「交易資訊 → 統計報表 → 波動率指數」手動匯出歷史 CSV 後，透過 `tw_date` 左連接併入本資料集。
+
+---
+
+## 3. `data/tableau_ready_dataset.csv` 欄位定義
+
+### 主鍵與時間對齊欄位
+| 欄位名稱 | 類型 | 說明 |
+|---|---|---|
+| `tw_date` | Key | 台股交易日（`YYYY-MM-DD`），資料表主鍵 |
+| `us_date` | Key | 嚴格早於 `tw_date` 的最近一個美股交易日（`us_date < tw_date`） |
+| `us_trading_days_in_gap` | Feature | 前一筆台股交易日至當日之間經過的美股交易日數（連假期間會 > 1，美股休市則為 0） |
+
+### 美股與匯率特徵（皆來自 `us_date` 收盤，無未來函數）
+| 欄位名稱 | 類型 | 說明 |
+|---|---|---|
+| `SOX_Open`, `SOX_High`, `SOX_Low`, `SOX_Close`, `SOX_Volume` | Feature | 費城半導體指數（`^SOX`）日線 OHLCV |
+| `SOX_Return` | Feature | `^SOX` 跨期累積漲跌幅：`(SOX_Close[us_date] / SOX_Close[prev_us_date]) - 1`（連假期間自動累積多日報酬） |
+| `TSM_Open`, `TSM_High`, `TSM_Low`, `TSM_Close`, `TSM_Volume` | Feature | 台積電 ADR（`TSM`）日線 OHLCV |
+| `TSM_Return` | Feature | `TSM` 跨期累積漲跌幅：`(TSM_Close[us_date] / TSM_Close[prev_us_date]) - 1` |
+| `VIX_Close` | Feature | 芝加哥選擇權波動率指數（`^VIX`）收盤 |
+| `USD_TWD` | Feature | 美元兌新台幣匯率（`TWD=X`，以 `us_date` 向後對齊） |
+
+### ADR 換算與台股現貨特徵
+| 欄位名稱 | 類型 | 說明 |
+|---|---|---|
+| `adr_twd_price` | Feature | ADR 換算台股價格：`(TSM_Close * USD_TWD) / 5` |
+| `adr_premium_pct` | Feature | ADR 溢折價率：`(adr_twd_price - TW2330_Close) / TW2330_Close` |
+| `TW2330_Open`, `TW2330_High`, `TW2330_Low`, `TW2330_Close`, `TW2330_Volume` | Feature | 台積電現貨（`2330.TW`）日線 OHLCV |
+| `TWII_Open`, `TWII_High`, `TWII_Low`, `TWII_Close`, `TWII_Volume` | Feature | 台灣加權指數（`^TWII`）日線 OHLCV |
+| `tw_overnight_gap_pct` | Feature | 台股隔夜跳空幅度：`(TWII_Open - Prev_TWII_Close) / Prev_TWII_Close` |
+| `tw_intraday_return_pct` | Feature | 台股全天盤中漲幅：`(TWII_Close - TWII_Open) / TWII_Open` |
+| `tw_intraday_range_pct` | Feature | 台股當日最大震幅：`(TWII_High - TWII_Low) / TWII_Open`（供期權履約價參考） |
+
+### 台指期與選擇權籌碼特徵
+| 欄位名稱 | 類型 | 說明 |
+|---|---|---|
+| `tx_open`, `tx_high`, `tx_low`, `tx_close`, `tx_volume`, `tx_open_interest` | Feature | 台指期近月日盤 OHLC、成交量與未平倉 |
+| `tx_foreign_net_oi` | Feature | 外資台指期淨未平倉口數 |
+| `txo_pc_volume_ratio` | Feature | TXO 選擇權 Put/Call 成交量比率（%） |
+| `txo_pc_oi_ratio` | Feature | TXO 選擇權 Put/Call 未平倉比率（%） |
+
+### 目標變數（Target Labels — 嚴禁混入模型特徵）
+| 欄位名稱 | 類型 | 說明 |
+|---|---|---|
+| `tw_next_1d_return` | **Label** | 隔日收盤報酬率：`(TWII_Close[t+1] - TWII_Close[t]) / TWII_Close[t]` |
+| `tw_next_2d_return` | **Label** | 後兩日累積報酬率：`(TWII_Close[t+2] - TWII_Close[t]) / TWII_Close[t]` |
