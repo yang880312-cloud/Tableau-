@@ -5,7 +5,7 @@
 
 const GITHUB_OWNER = 'yang880312-cloud';
 const GITHUB_REPO = 'Tableau-';
-const GITHUB_BRANCH = 'feat/daily-automation-gas';
+const GITHUB_BRANCH = 'main';
 const SIGNAL_PATH = 'data/daily_signal.json';
 const MAX_STALE_DAYS = 4;
 
